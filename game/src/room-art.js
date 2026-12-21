@@ -1,14 +1,21 @@
 // The room itself: one boarding-house (kos) room in a single frame, drawn
-// entirely with canvas shapes. Rain window, bed, study desk with a keypad
-// drawer and a dial safe under it, wardrobe, and the padlocked door with
-// its brass number 7. LAYOUT is shared with puzzles.js so every clickable
-// hotspot sits exactly on the object it names.
+// entirely with canvas shapes. Rain window, bed (with a dark under-bed
+// gap where the UV loupe hides), study desk with a keypad drawer and a
+// dial safe under it, wardrobe, and the padlocked door with its brass
+// number 7 and the 4-letter chain word lock. LAYOUT is shared with
+// puzzles.js so every clickable hotspot sits exactly on the object it
+// names. Two v2 layers sit on top of the v1 room: mouse parallax (wall
+// paper drifts against furniture against the door, a shallow diorama)
+// and dawn progression -- every lock opened eases the rain and lightens
+// the window from storm night toward morning, so the room itself shows
+// how close escape is.
 
 import { roundRect, drawItemIcon } from './inventory.js';
 
 export const LAYOUT = {
   window:   { x: 64,  y: 92,  w: 228, h: 252, label: 'Rain window' },
   bed:      { x: 48,  y: 448, w: 368, h: 154, label: 'Bed' },
+  underbed: { x: 64,  y: 556, w: 320, h: 46, label: 'Under the bed' },
   poster:   { x: 330, y: 92,  w: 150, h: 196, label: 'Motorbike poster' },
   calendar: { x: 502, y: 92,  w: 130, h: 168, label: 'Wall calendar' },
   piket:    { x: 652, y: 92,  w: 118, h: 152, label: 'Piket roster' },
@@ -35,13 +42,33 @@ function shadowEllipse(ctx, cx, cy, rx, ry, alpha) {
   ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
 }
 
+// 0 = storm night, 1 = full dawn. Each of the four locks opened moves
+// the night a quarter of the way to morning; escaping completes it.
+export function dawnAmount(state) {
+  if (state.flags.doorOpen) return 1;
+  const open = ['keypad', 'dial', 'door', 'chain']
+    .filter((k) => state.locks && state.locks[k]).length;
+  return open / 4;
+}
+
+function mix3(a, b, c, f) {
+  return f < 0.5 ? mix(a, b, f * 2) : mix(b, c, (f - 0.5) * 2);
+}
+
+function mix(a, b, f) {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  return 'rgb(' + pa.map((v, i) => Math.round(v + (pb[i] - v) * f)).join(',') + ')';
+}
+
 export function drawRoom(ctx, state, t) {
   const W = 1280;
+  const dawn = dawnAmount(state);
   // ---- wall and floor -------------------------------------------------
   const wall = ctx.createLinearGradient(0, 0, 0, 610);
-  wall.addColorStop(0, '#24343e');
-  wall.addColorStop(0.55, '#1d2c35');
-  wall.addColorStop(1, '#16222a');
+  wall.addColorStop(0, mix('#24343e', '#4a3a34', dawn));
+  wall.addColorStop(0.55, mix('#1d2c35', '#3d2f2c', dawn));
+  wall.addColorStop(1, mix('#16222a', '#2e2422', dawn));
   ctx.fillStyle = wall;
   ctx.fillRect(0, 0, W, 612);
   // damp patches and peeling paint, the kos signature
@@ -71,17 +98,35 @@ export function drawRoom(ctx, state, t) {
   for (let x = 310; x < 820; x += 42) ctx.fillRect(x, 600, 20, 70);
   ctx.restore();
 
-  drawWindow(ctx, state, t);
-  drawPoster(ctx);
-  drawCalendar(ctx, state);
-  drawPiket(ctx);
-  drawClock(ctx, state, t);
-  drawVent(ctx, state);
-  drawWardrobe(ctx, state);
-  drawBed(ctx, state, t);
-  drawDesk(ctx, state, t);
-  drawDoor(ctx, state, t);
-  drawDoormat(ctx, state);
+  // Mouse parallax: three depth layers drift against each other by a
+  // few pixels, so the flat frame reads as a shallow diorama. Hotspots
+  // stay put; the drift is smaller than every target.
+  const mx = state.mouse ? (state.mouse.x / W - 0.5) : 0;
+  const my = state.mouse ? (state.mouse.y / 720 - 0.5) : 0;
+  const layer = (depth, fn) => {
+    ctx.save();
+    ctx.translate(-mx * depth, -my * depth * 0.55);
+    fn();
+    ctx.restore();
+  };
+  layer(7, () => { // back wall: window and paper
+    drawWindow(ctx, state, t);
+    drawPoster(ctx);
+    drawCalendar(ctx, state);
+    drawPiket(ctx);
+    drawClock(ctx, state, t);
+    drawVent(ctx, state);
+  });
+  layer(3.5, () => { // furniture
+    drawWardrobe(ctx, state);
+    drawBed(ctx, state, t);
+    drawDesk(ctx, state, t);
+  });
+  layer(1.5, () => { // door, nearest the viewer
+    drawDoor(ctx, state, t);
+    drawDoormat(ctx, state);
+  });
+  drawInkSparkles(ctx, state, t);
 
   // warm lamp pool over the desk, cool moon spill from the window
   const lamp = ctx.createRadialGradient(520, 400, 20, 520, 400, 360);
@@ -98,34 +143,90 @@ export function drawRoom(ctx, state, t) {
     beam.addColorStop(1, 'rgba(255,240,190,0)');
     ctx.fillStyle = beam; ctx.fillRect(320, 280, 640, 380);
   }
+  // dawn wash: warm light creeps in from the window as locks open
+  if (dawn > 0) {
+    const wash = ctx.createLinearGradient(0, 0, W, 720);
+    wash.addColorStop(0, `rgba(255,170,90,${0.20 * dawn})`);
+    wash.addColorStop(0.55, `rgba(255,150,80,${0.07 * dawn})`);
+    wash.addColorStop(1, 'rgba(255,140,70,0)');
+    ctx.fillStyle = wash; ctx.fillRect(0, 0, W, 720);
+    // light shaft from the window across the floor
+    ctx.fillStyle = `rgba(255,205,140,${0.10 * dawn})`;
+    ctx.beginPath();
+    ctx.moveTo(90, 120); ctx.lineTo(280, 120); ctx.lineTo(620, 612); ctx.lineTo(300, 612);
+    ctx.closePath(); ctx.fill();
+  }
   // vignette: unease at the edges
   const vig = ctx.createRadialGradient(640, 350, 380, 640, 350, 820);
   vig.addColorStop(0, 'rgba(0,0,0,0)');
   vig.addColorStop(1, 'rgba(0,0,0,0.42)');
   ctx.fillStyle = vig; ctx.fillRect(0, 0, W, 720);
+  // foreground depth: a hanging bulb cord and door-frame edge, near and
+  // dark, so the room sits behind something instead of on a flat card
+  ctx.strokeStyle = 'rgba(5,8,11,0.85)'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(1236, 56); ctx.quadraticCurveTo(1218, 150, 1230, 214); ctx.stroke();
+  ctx.fillStyle = 'rgba(5,8,11,0.9)';
+  ctx.beginPath(); ctx.arc(1230, 228, 17, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,214,150,0.9)';
+  ctx.beginPath(); ctx.arc(1230, 228, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(5,8,11,0.55)';
+  ctx.fillRect(0, 56, 14, 596);
+}
+
+// With the loupe raised, unread invisible-ink spots shimmer violet so
+// the player knows which paper to sweep; read letters stay as a small
+// glowing initial in the margin.
+function drawInkSparkles(ctx, state, t) {
+  const spots = [
+    ['calendar', 'inkCalendar', 'P', 600, 185],
+    ['poster', 'inkPoster', 'A', 430, 190],
+    ['piket', 'inkPiket', 'G', 711, 168],
+    ['receipt', 'inkReceipt', 'I', 591, 392],
+  ];
+  for (const [, clue, letter, x, y] of spots) {
+    const read = state.cluesFound.includes(clue);
+    if (read) {
+      ctx.fillStyle = 'rgba(190,140,255,0.95)';
+      ctx.font = 'bold 17px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(letter, x, y);
+    } else if (state.loupeOn) {
+      const pulse = 0.55 + 0.45 * Math.sin(t * 5 + x);
+      ctx.fillStyle = `rgba(190,140,255,${pulse})`;
+      ctx.font = 'bold 19px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('✦', x, y);
+    }
+  }
 }
 
 function drawWindow(ctx, state, t) {
   const r = LAYOUT.window;
   shadowEllipse(ctx, r.x + r.w / 2, r.y + r.h + 14, 130, 12, 0.3);
   const sky = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
-  const dawn = state.flags.doorOpen;
-  sky.addColorStop(0, dawn ? '#f2b26b' : '#0e2233');
-  sky.addColorStop(1, dawn ? '#f7d9a0' : '#1b3a4d');
+  const dawn = dawnAmount(state);
+  sky.addColorStop(0, mix3('#0e2233', '#4a3a63', '#f2b26b', dawn));
+  sky.addColorStop(1, mix3('#1b3a4d', '#a35a6b', '#f7d9a0', dawn));
   ctx.fillStyle = sky;
   roundRect(ctx, r.x, r.y, r.w, r.h, 6); ctx.fill();
   ctx.save();
   roundRect(ctx, r.x, r.y, r.w, r.h, 6); ctx.clip();
   // moon behind cloud / dawn sun
-  ctx.fillStyle = dawn ? '#fff3cf' : '#dfe9ef';
-  ctx.beginPath(); ctx.arc(r.x + 168, r.y + 58, dawn ? 26 : 19, 0, Math.PI * 2); ctx.fill();
-  if (!dawn) {
+  ctx.fillStyle = mix('#dfe9ef', '#fff3cf', dawn);
+  ctx.beginPath(); ctx.arc(r.x + 168, r.y + 58 - dawn * 10, 19 + dawn * 8, 0, Math.PI * 2); ctx.fill();
+  if (dawn > 0.15) { // sun glow grows as the night loses
+    const glow = ctx.createRadialGradient(r.x + 168, r.y + 52, 4, r.x + 168, r.y + 52, 120);
+    glow.addColorStop(0, `rgba(255,220,160,${0.55 * dawn})`);
+    glow.addColorStop(1, 'rgba(255,220,160,0)');
+    ctx.fillStyle = glow; ctx.fillRect(r.x, r.y, r.w, r.h);
+  }
+  if (dawn < 0.85) {
     ctx.fillStyle = 'rgba(14,34,51,0.85)';
     ctx.beginPath(); ctx.ellipse(r.x + 150, r.y + 52, 52, 17, 0, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(r.x + 196, r.y + 66, 44, 14, 0, 0, Math.PI * 2); ctx.fill();
   }
   // rooftops and a neighbour's lit window
-  ctx.fillStyle = dawn ? '#7a5a44' : '#0a1826';
+  ctx.fillStyle = mix('#0a1826', '#7a5a44', dawn);
   ctx.beginPath();
   ctx.moveTo(r.x, r.y + 206); ctx.lineTo(r.x + 70, r.y + 172); ctx.lineTo(r.x + 140, r.y + 206);
   ctx.lineTo(r.x + 190, r.y + 184); ctx.lineTo(r.x + r.w, r.y + 206); ctx.lineTo(r.x + r.w, r.y + r.h);
@@ -138,7 +239,8 @@ function drawWindow(ctx, state, t) {
   const urgency = state.timeLeft < 120 ? 1.7 : 1;
   ctx.strokeStyle = 'rgba(190,220,245,0.55)';
   ctx.lineWidth = 1.4;
-  for (let i = 0; i < 46; i++) {
+  const rainCount = Math.round(46 * (1 - dawn * 0.85)); // rain eases per lock
+  for (let i = 0; i < rainCount; i++) {
     const seed = (i * 67) % 228;
     const fall = ((t * 340 * urgency * speed + i * 53) % 290);
     const x = r.x + seed + fall * 0.14;
@@ -146,7 +248,7 @@ function drawWindow(ctx, state, t) {
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 17); ctx.stroke();
   }
   ctx.strokeStyle = 'rgba(220,238,252,0.30)';
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < Math.round(26 * (1 - dawn * 0.85)); i++) {
     const seed = (i * 97 + 30) % 228;
     const fall = ((t * 210 * speed + i * 71) % 290);
     const x = r.x + seed + fall * 0.1;
@@ -438,6 +540,22 @@ function drawBed(ctx, state, t) {
   ctx.fillStyle = '#3a2a1c';
   ctx.fillRect(r.x + 16, r.y + 112, 14, 42);
   ctx.fillRect(r.x + r.w - 30, r.y + 112, 14, 42);
+  // the dark gap under the bed: dust, and (once the flashlight is lit)
+  // the UV loupe glinting at the back until it is taken
+  ctx.fillStyle = '#0a0f13';
+  roundRect(ctx, r.x + 16, r.y + 108, r.w - 32, 44, 6); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.lineWidth = 1.4;
+  roundRect(ctx, r.x + 16, r.y + 108, r.w - 32, 44, 6); ctx.stroke();
+  if (state.flags.flashlightOn && !state.inventory.includes('loupe')) {
+    const glint = state.frozen ? 1 : 0.6 + 0.4 * Math.sin(t * 4);
+    drawItemIcon(ctx, 'loupe', r.x + 62, r.y + 130, 40, state);
+    ctx.fillStyle = `rgba(127,227,208,${glint})`;
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('✦ glass glints under the bed', r.x + 168, r.y + 135);
+  } else if (!state.inventory.includes('loupe')) {
+    label(ctx, 'dark under the bed…', r.x + r.w / 2, r.y + 135, 'rgba(180,200,215,0.55)');
+  }
   // packed duffel on the floor: you are leaving tonight
   ctx.fillStyle = '#5a4a2a';
   roundRect(ctx, r.x + 196, r.y + 118, 132, 36, 16); ctx.fill();
@@ -672,6 +790,30 @@ function drawDoor(ctx, state, t) {
       ctx.beginPath(); ctx.arc(x, y, 4.4, 0, Math.PI * 2); ctx.stroke();
     }
     label(ctx, 'chain', r.x + 70, r.y + 226, 'rgba(220,232,240,0.85)');
+    // lock 4 hangs on the chain: a 4-letter word lock, wheels showing
+    // the letters set so far; read ink letters glow violet above it
+    const wx = r.x + 118, wy = r.y + 196;
+    ctx.fillStyle = '#2c2438';
+    roundRect(ctx, wx, wy, 96, 40, 7); ctx.fill();
+    ctx.strokeStyle = '#8e6cc8'; ctx.lineWidth = 2.2;
+    roundRect(ctx, wx, wy, 96, 40, 7); ctx.stroke();
+    const letters = state.chainLetters || [0, 0, 0, 0];
+    const ink = ['inkCalendar', 'inkPoster', 'inkPiket', 'inkReceipt'];
+    letters.forEach((n, i) => {
+      const cx = wx + 15 + i * 22;
+      ctx.fillStyle = '#171126';
+      roundRect(ctx, cx - 9, wy + 7, 18, 26, 3); ctx.fill();
+      ctx.fillStyle = '#e6dcff';
+      ctx.font = 'bold 16px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(String.fromCharCode(65 + n), cx, wy + 26);
+      if (state.cluesFound.includes(ink[i])) {
+        ctx.fillStyle = 'rgba(190,140,255,0.95)';
+        ctx.font = 'bold 11px system-ui, sans-serif';
+        ctx.fillText('PAGI'[i], cx, wy - 5);
+      }
+    });
+    label(ctx, 'WORD LOCK · 4 letters', wx + 48, wy + 56, '#cdbcf5');
   }
   // the padlock: lock number three
   if (!state.locks.door) {
@@ -687,7 +829,7 @@ function drawDoor(ctx, state, t) {
     ctx.fillRect(px - 2.6, py + 19, 5.2, 13);
     label(ctx, 'PADLOCK', px, py + 66, '#ffb3a0');
   } else {
-    label(ctx, 'PADLOCK ✓ OPEN — slide the chain!', r.x + r.w / 2, r.y + 372, '#9fe8a8');
+    label(ctx, 'PADLOCK ✓ OPEN — chain word lock!', r.x + r.w / 2, r.y + 372, '#9fe8a8');
   }
 }
 

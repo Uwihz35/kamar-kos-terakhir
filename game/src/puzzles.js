@@ -1,10 +1,15 @@
-// The chain of the room. Three locks, each opened by a clue that was
-// sitting in plain sight: the calendar and the warteg receipt date the
-// keypad drawer (1712); the vent note sends you to the room number and
-// the poster plate for the safe dial (07-48-21); the safe's photo note
-// sends you to the doormat, where the door key sleeps. Tools gate the
-// chain too: the flashlight needs its battery before the dial can be
-// read, and the screwdriver from the drawer opens the vent.
+// The chain of the room. Four locks, each opened by clues in the room:
+// the calendar and the warteg receipt date the keypad drawer (1712); the
+// vent note sends you to the room number and the poster plate for the
+// safe dial (07-48-21); the safe's photo note sends you to the doormat,
+// where the door key sleeps; and the security chain itself is a 4-letter
+// word lock whose letters are written in invisible ink on the calendar,
+// poster, roster and receipt -- readable only with the UV loupe hidden
+// under the bed, which itself needs the lit flashlight to find. Tools
+// gate the chain too: the flashlight needs its battery before the dial
+// (and the dark under the bed) can be read, and the screwdriver from
+// the drawer opens the vent. Every lock opened also moves the night:
+// the rain eases and the window lightens toward dawn (see room-art).
 
 import { LAYOUT } from './room-art.js';
 import { CLUES, findClue } from './clues.js';
@@ -14,16 +19,25 @@ import { gradeEscape } from './endings.js';
 
 export const KEYPAD_CODE = '1712';        // 17 December, circled + receipt stamp
 export const DIAL_CODE = [7, 48, 21];     // room 7 + plate B 4821 KOS split in two
+export const CHAIN_WORD = 'PAGI';         // "morning": 4 invisible-ink letters
+// Which paper hides which invisible-ink letter, in reading order.
+export const INK_SPOTS = {
+  calendar: 'inkCalendar', poster: 'inkPoster',
+  piket: 'inkPiket', receipt: 'inkReceipt',
+};
+export function inkLettersFound(state) {
+  return Object.values(INK_SPOTS).filter((id) => state.cluesFound.includes(id)).length;
+}
 
 export const HOTSPOTS = [
   'calendar', 'receipt', 'piket', 'poster', 'clock', 'window', 'bed',
-  'wardrobe', 'keypad', 'safe', 'vent', 'desk', 'door', 'doormat',
+  'underbed', 'wardrobe', 'keypad', 'safe', 'vent', 'desk', 'door', 'doormat',
 ];
 
 export function hotspotAt(state, mx, my) {
   // Small, specific targets win over the furniture behind them.
   const order = ['keypad', 'safe', 'receipt', 'vent', 'doormat', 'calendar',
-    'poster', 'piket', 'clock', 'door', 'wardrobe', 'window', 'bed', 'desk'];
+    'poster', 'piket', 'clock', 'underbed', 'door', 'wardrobe', 'window', 'bed', 'desk'];
   for (const id of order) {
     const r = LAYOUT[id];
     if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) return id;
@@ -33,11 +47,22 @@ export function hotspotAt(state, mx, my) {
 
 export function currentObjective(state) {
   if (state.flags.doorOpen) return 'You are out. Dawn, deposit, freedom.';
-  if (state.locks.door) return 'Padlock open — click the door to slide the chain and leave!';
+  if (state.locks.door) {
+    const n = inkLettersFound(state);
+    return n >= 4
+      ? 'Padlock open — the chain is a word lock. Four letters: P·A·G·I, morning.'
+      : `Padlock open — but the chain is a 4-letter word lock. Invisible ink: ${n}/4 letters read.`;
+  }
   if (hasItem(state, 'doorkey')) return 'Use the door key on the red padlock (lock 3).';
   if (state.flags.matLifted) return 'Take the door key from under the doormat.';
   if (state.flags.safeOpen) return 'The photo note: "spare key sleeps where wet feet wipe." Check the doormat.';
   if (state.flags.ventOpen) return 'Open the mini safe: room number + motor plate, split in two (lock 2).';
+  if (hasItem(state, 'loupe') && inkLettersFound(state) < 4) {
+    return `UV loupe raised: read the invisible ink — calendar, poster, roster, receipt (${inkLettersFound(state)}/4).`;
+  }
+  if (state.flags.flashlightOn && !hasItem(state, 'loupe')) {
+    return 'Glass glints under the bed in the flashlight beam. Look closer.';
+  }
   if (hasItem(state, 'screwdriver')) return 'Unscrew the vent cover above the door with the screwdriver.';
   if (state.flags.drawerOpen) return 'Take the screwdriver (and the coin) from the keypad drawer.';
   if (state.cluesFound.includes('calendar') && state.cluesFound.includes('receipt')) {
@@ -55,10 +80,13 @@ const HINTS = [
   'The drawer holds a screwdriver. Something above the door is screwed shut.',
   'Vent note: room number first, then the poster plate split in two. The dial needs light.',
   'Safe open? Read the photo note, then look where wet feet wipe.',
-  'Key in hand: padlock first, then slide the chain on the door.',
+  'Key in hand: padlock first. The chain after it is a word lock — its letters are invisible ink.',
+  'Lit flashlight? Shine it under the bed. Then raise the loupe over calendar, poster, roster, receipt.',
 ];
 
 export function hintStage(state) {
+  if (state.locks.door && inkLettersFound(state) < 4) return 7;
+  if (state.flags.flashlightOn && !hasItem(state, 'loupe')) return 7;
   if (state.flags.safeOpen || hasItem(state, 'doorkey') || state.locks.door) return 5;
   if (state.flags.ventOpen) return 4;
   if (hasItem(state, 'screwdriver')) return 3;
@@ -102,7 +130,15 @@ function openClue(state, id) {
 export function interact(state, id) {
   if (state.screen !== 'play' || state.panel) return;
   const used = state.selected;
+  // The raised loupe reads invisible ink off paper instead of the
+  // paper's daylight clue; anywhere else it just magnifies dust.
+  if (used === 'loupe' && state.loupeOn) {
+    if (INK_SPOTS[id]) { openClue(state, INK_SPOTS[id]); return; }
+    say(state, 'Through the loupe: dust, scratches, no hidden ink here. Try the paper — calendar, poster, roster, receipt.');
+    sfx.click(); return;
+  }
   state.selected = null;
+  state.loupeOn = false;
 
   switch (id) {
     case 'calendar': openClue(state, 'calendar'); return;
@@ -128,6 +164,18 @@ export function interact(state, id) {
       }
       say(state, 'Mattress, dented pillow, packed duffel. Everything you own fits in one bag now.');
       sfx.click(); return;
+    }
+    case 'underbed': {
+      if (!state.flags.flashlightOn) {
+        say(state, 'Under the bed: black dark and dust. You need a lit flashlight before anything glints back.');
+        sfx.click(); return;
+      }
+      findClue(state, 'underBed');
+      state.panel = { type: 'underbed' };
+      say(state, hasItem(state, 'loupe')
+        ? 'Under the bed: dust, a lost sandal, and the dip in the floorboard where the loupe slept.'
+        : 'Under the bed, in the beam: something glass glints at the back. A UV loupe!');
+      sfx.creak(); return;
     }
     case 'wardrobe': {
       if (!state.flags.wardrobeOpen) {
@@ -218,20 +266,19 @@ export function interact(state, id) {
     case 'door': {
       findClue(state, 'doorNumber');
       if (state.locks.door && !state.flags.chainOff) {
-        state.flags.chainOff = true;
-        state.flags.doorOpen = true;
-        state.locks.door = true;
-        state.screen = 'ending';
-        state.ending = gradeEscape(state);
-        say(state, 'Chain slides. Door opens. Dawn.');
-        sfx.unlock();
-        setTimeout(() => sfx.dawn(), 350);
-        return;
+        // Lock 4: the security chain is a 4-letter word lock. Its word
+        // is the invisible ink; the panel shows which letters are read.
+        state.panel = { type: 'chain' };
+        const n = inkLettersFound(state);
+        say(state, n >= 4
+          ? 'Lock 4: the chain word lock. P·A·G·I — pagi, morning. Set the letters.'
+          : `Lock 4: the chain is a 4-letter word lock. Invisible ink read so far: ${n}/4. The loupe knows the rest.`);
+        sfx.clunk(); return;
       }
       if (!state.locks.door && (used === 'doorkey' || hasItem(state, 'doorkey'))) {
         state.locks.door = true;
         state.lastProgressAt = state.elapsed;
-        say(state, 'Lock 3 ✓ The padlock springs open. Now click the door to slide the chain and leave!');
+        say(state, 'Lock 3 ✓ The padlock springs open. But the chain is a 4-letter word lock — click the door.');
         sfx.unlock(); return;
       }
       say(state, 'Room 7, padlocked from inside by a landlord\'s joke of a lock. You need the spare key.');
@@ -305,6 +352,39 @@ export function pullSafeHandle(state) {
   }
 }
 
+export function turnChainLetter(state, index, delta) {
+  state.chainSel = index;
+  state.chainLetters[index] = (state.chainLetters[index] + delta + 26) % 26;
+  sfx.dialTick();
+}
+
+export function setChainLetter(state, index, letterIndex) {
+  state.chainSel = index;
+  state.chainLetters[index] = ((letterIndex % 26) + 26) % 26;
+  sfx.dialTick();
+}
+
+export function pullChain(state) {
+  const word = state.chainLetters.map((n) => String.fromCharCode(65 + n)).join('');
+  if (word === CHAIN_WORD) {
+    state.locks.chain = true;
+    state.flags.chainOff = true;
+    state.flags.doorOpen = true;
+    state.panel = null;
+    state.lastProgressAt = state.elapsed;
+    state.screen = 'ending';
+    state.ending = gradeEscape(state);
+    say(state, 'P·A·G·I. The chain sighs open. Door, corridor, dawn.');
+    sfx.unlock();
+    setTimeout(() => sfx.dawn(), 350);
+  } else {
+    state.wrongCodes++;
+    state.shake = 1;
+    say(state, 'The chain rattles and holds. Four letters, read in the order you lived the room: calendar, poster, roster, receipt.');
+    sfx.denied();
+  }
+}
+
 // Clicking an inventory item selects it; clicking the flashlight with the
 // battery selected (or the battery with the flashlight selected) loads it.
 export function clickInventoryItem(state, id) {
@@ -319,6 +399,21 @@ export function clickInventoryItem(state, id) {
     sfx.unlock();
     return;
   }
+  if (id === 'loupe') {
+    // The loupe is a mode, not a consumable: raise the lens, then click
+    // paper. Clicking it again lowers the lens and inspects it.
+    if (state.loupeOn) {
+      state.loupeOn = false;
+      state.selected = null;
+      state.panel = { type: 'item', id };
+    } else {
+      state.loupeOn = true;
+      state.selected = 'loupe';
+      say(state, 'UV loupe raised. Sweep it over the paper — calendar, poster, roster, receipt — and click to read the ink.');
+    }
+    sfx.click();
+    return;
+  }
   if (state.selected === id) {
     state.panel = { type: 'item', id };
     state.selected = null;
@@ -326,5 +421,6 @@ export function clickInventoryItem(state, id) {
     return;
   }
   state.selected = id;
+  state.loupeOn = false;
   sfx.click();
 }

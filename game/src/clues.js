@@ -1,8 +1,11 @@
-// The nine plain-sight clues of Kamar Kos Terakhir. Every clue is an ordinary
-// object in the room -- a calendar, a food-stall receipt, a cleaning roster,
-// a motorbike poster -- and each one feeds exactly one lock in the chain:
-// calendar + receipt date the keypad, door number + poster plate turn the
-// safe dial, and the safe's photo note points at the doormat.
+// The fourteen clues of Kamar Kos Terakhir. Nine sit in plain sight -- a
+// calendar, a food-stall receipt, a cleaning roster, a motorbike poster --
+// and each feeds one lock: calendar + receipt date the keypad, door number
+// + poster plate turn the safe dial, the safe's photo note points at the
+// doormat. Four more are written in invisible ink on that same paper and
+// only the UV loupe from under the bed can read them: one letter each on
+// the calendar, poster, roster and receipt, spelling the chain word lock.
+// The fourteenth clue is what the flashlight finds under the bed.
 
 export const CLUES = {
   calendar: {
@@ -123,9 +126,80 @@ export const CLUES = {
     ],
     found: 'Clue: scratch arcs show the doormat corner lifts often.',
   },
+
+  underBed: {
+    title: 'UNDER THE BED',
+    lines: [
+      'Dust, a single lost sandal, three years of',
+      'coins that rolled away — and something glass',
+      'glinting at the back, where the floorboard',
+      'dips. A jeweller\'s loupe with a violet ring.',
+      '',
+      'You do not remember owning one. Someone',
+      'wanted the paper in this room read twice:',
+      'once in daylight, once under the lens.',
+    ],
+    found: 'Clue: a UV loupe hides under the bed. Paper here was written twice.',
+  },
+  inkCalendar: {
+    title: 'INVISIBLE INK — CALENDAR MARGIN',
+    lines: [
+      'Under the loupe the calendar margin blooms',
+      'violet. Someone wrote, in a careful hand:',
+      '',
+      '        "1st letter:  P"',
+      '',
+      '"The chain remembers the morning.',
+      ' Read the room in the order you lived it:',
+      ' calendar, poster, roster, receipt."',
+    ],
+    found: 'Hidden ink 1/4: the calendar margin glows "P".',
+  },
+  inkPoster: {
+    title: 'INVISIBLE INK — POSTER CORNER',
+    lines: [
+      'The loupe finds violet script curling along',
+      'the poster\'s painted sunset, invisible',
+      'until the lens passes over it:',
+      '',
+      '        "2nd letter:  A"',
+      '',
+      '"You rode out of here every dawn.',
+      ' The chain only opens for the same word."',
+    ],
+    found: 'Hidden ink 2/4: the poster corner glows "A".',
+  },
+  inkPiket: {
+    title: 'INVISIBLE INK — ROSTER EDGE',
+    lines: [
+      'Along the roster\'s torn edge, violet letters',
+      'surface under the lens, between the shifts',
+      'that are no longer yours:',
+      '',
+      '        "3rd letter:  G"',
+      '',
+      '"Clean the room, read the room.',
+      ' One more piece of paper is keeping a letter."',
+    ],
+    found: 'Hidden ink 3/4: the roster edge glows "G".',
+  },
+  inkReceipt: {
+    title: 'INVISIBLE INK — RECEIPT BACK',
+    lines: [
+      'The receipt\'s blank back is not blank.',
+      'Under the loupe, violet ink, last of four:',
+      '',
+      '        "4th letter:  I"',
+      '',
+      'P · A · G · I — "pagi", morning.',
+      'The word the landlord\'s chain has been',
+      'waiting for all night.',
+    ],
+    found: 'Hidden ink 4/4: the receipt back glows "I" — P·A·G·I, pagi, morning.',
+  },
 };
 
-export const CLUE_TOTAL = Object.keys(CLUES).length; // 9 plain-sight clues
+export const CLUE_TOTAL = Object.keys(CLUES).length; // 14 clues: 9 plain-sight, 4 invisible-ink, 1 under the bed
 
 export function findClue(state, id) {
   if (!state.cluesFound.includes(id)) {
