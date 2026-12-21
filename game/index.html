@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KAMAR KOS TERAKHIR — one rain-soaked room, 3 chained locks, 9 plain-sight clues, 7 inventory items, 4 graded endings</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1218; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Kamar Kos Terakhir escape room: click objects in one boarding-house room, chain nine plain-sight clues through a keypad, a safe dial and a door padlock, and escape before the landlord arrives"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
