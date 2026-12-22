@@ -64,16 +64,37 @@ function freshState() {
 
 let state = freshState();
 
-// Screenshot scenes (?shot=cover|underbed|chain|end) seed real mid-game
+// Screenshot scenes (?shot=cover|loupe|chain|end) seed real mid-game
 // states so the four screenshots show the game at its most complete.
+// The cover is the whole room in one frame -- every lock chip, paper
+// clue, inventory item and the word-locked door readable at a glance;
+// the loupe close-up is its own shot, not the cover.
 function seedShot(name) {
   state.screen = 'play';
   state.frozen = true;
   state.lastProgressAt = 9999; // seeded mid-progress: hint not stalled
   if (name === 'cover') {
-    // Two locks open (dawn a quarter in, rain easing), loupe raised over
-    // the calendar: the lens magnifies the paper and the first invisible
-    // letter glows violet inside the glass.
+    // Two of four locks open (dawn half in, rain easing), three ink
+    // letters already read and glowing in the paper margins, loupe in
+    // the inventory bar, photo in hand: the full dense room.
+    state.elapsed = 262; state.timeLeft = 338;
+    state.cluesFound = ['calendar', 'receipt', 'piket', 'poster', 'doorNumber',
+      'clock', 'ventNote', 'underBed', 'inkCalendar', 'inkPoster', 'inkPiket'];
+    state.inventory = ['flashlight', 'screwdriver', 'coin', 'cassette', 'loupe', 'photo'];
+    state.flags.wardrobeOpen = true;
+    state.flags.drawerOpen = true;
+    state.flags.ventOpen = true;
+    state.flags.safeOpen = true;
+    state.flags.batteryIn = true;
+    state.flags.flashlightOn = true;
+    state.locks.keypad = true;
+    state.locks.dial = true;
+    state.dial = [7, 48, 21];
+    state.hover = 'door';
+    state.message = 'Two locks open, dawn creeping in. The photo says the spare key sleeps where wet feet wipe…';
+  } else if (name === 'loupe') {
+    // Loupe raised over the calendar: the lens magnifies the paper and
+    // the first invisible letter glows violet inside the glass.
     state.elapsed = 196; state.timeLeft = 404;
     state.cluesFound = ['calendar', 'receipt', 'piket', 'poster', 'doorNumber',
       'underBed', 'inkCalendar'];

@@ -4,9 +4,9 @@
 [![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/Uwihz35/kamar-kos-terakhir/rank.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
 [![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/Uwihz35/kamar-kos-terakhir/reward.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
 
-Read the invisible ink: 1 rain-soaked room, 4 chained locks, 14 clues
-(9 in plain sight, 4 in invisible ink, 1 under the bed), 8 inventory
-items, a UV loupe, an under-bed close-up, 4 graded endings, 10-minute
+1 rain room, 4 chained locks, 14 clues (9 plain-sight, 4 invisible-ink,
+1 under the bed), 8 inventory items, a UV loupe that really magnifies,
+an under-bed close-up, dawn per lock, 4 graded endings, 10-minute
 timer. Every lock you open moves the night: the rain eases and the
 window lightens from storm toward dawn.
 
